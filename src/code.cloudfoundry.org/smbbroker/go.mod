@@ -9,12 +9,12 @@ replace code.cloudfoundry.org/smbdriver => ../smbdriver
 
 require (
 	code.cloudfoundry.org/brokerapi/v13 v13.0.25
-	code.cloudfoundry.org/clock v1.97.0
-	code.cloudfoundry.org/debugserver v0.124.0
-	code.cloudfoundry.org/existingvolumebroker v0.244.0
-	code.cloudfoundry.org/goshims v0.122.0
-	code.cloudfoundry.org/lager/v3 v3.96.0
-	code.cloudfoundry.org/service-broker-store v0.183.0
+	code.cloudfoundry.org/clock v1.98.0
+	code.cloudfoundry.org/debugserver v0.125.0
+	code.cloudfoundry.org/existingvolumebroker v0.245.0
+	code.cloudfoundry.org/goshims v0.123.0
+	code.cloudfoundry.org/lager/v3 v3.97.0
+	code.cloudfoundry.org/service-broker-store v0.184.0
 	code.cloudfoundry.org/smbdriver v0.0.0-20240819143446-ac4a9e63e92c
 	code.cloudfoundry.org/volume-mount-options v0.176.0
 	github.com/google/gofuzz v1.2.0
@@ -24,11 +24,11 @@ require (
 )
 
 require (
-	code.cloudfoundry.org/cfhttp/v2 v2.104.0 // indirect
-	code.cloudfoundry.org/credhub-cli v0.0.0-20261120165619-4af7cfa7be21 // indirect
-	code.cloudfoundry.org/dockerdriver v0.116.0 // indirect
-	code.cloudfoundry.org/tlsconfig v0.73.0 // indirect
-	code.cloudfoundry.org/volumedriver v0.201.0 // indirect
+	code.cloudfoundry.org/cfhttp/v2 v2.105.0 // indirect
+	code.cloudfoundry.org/credhub-cli v0.0.0-20261123140128-302644006641 // indirect
+	code.cloudfoundry.org/dockerdriver v0.117.0 // indirect
+	code.cloudfoundry.org/tlsconfig v0.74.0 // indirect
+	code.cloudfoundry.org/volumedriver v0.202.0 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/bmizerany/pat v0.0.0-20210406213842-e4b6760bdd6f // indirect
 	github.com/cloudfoundry/go-socks5 v0.0.0-20250423223041-4ad5fea42851 // indirect
