@@ -159,25 +159,34 @@ var AllowedMountOptions = []string{"mfsymlinks", "username", "password", "file_m
 func NewSmbVolumeMountMask() (vmo.MountOptsMask, error) {
 	defaultMap := map[string]interface{}{}
 
-	valueValidator := vmo.UserOptsValidationFunc(func(key, value string) error {
-		if strings.Contains(value, ",") {
-			return fmt.Errorf("mount option '%s' contains invalid character ','", key)
-		}
-		if strings.Contains(value, "=") {
-			return fmt.Errorf("mount option '%s' contains invalid character '='", key)
-		}
-		return nil
-	})
-
 	return vmo.NewMountOptsMask(
 		AllowedMountOptions,
 		defaultMap,
 		map[string]string{"readonly": "ro", "version": "vers"},
 		[]string{"source", "mount"},
 		[]string{"username", "password"},
-		valueValidator,
+		vmo.UserOptsValidationFunc(validateMountOptionValue),
 	)
 
+}
+
+// validateMountOptionValue rejects characters that would let a value inject
+// additional options into the comma-delimited "-o" string passed to mount.cifs.
+//
+// username and password are exempt: ToKernelMountOptionFlagsAndEnvVars routes
+// them to the USER and PASSWD environment variables, so they never reach "-o".
+// Azure Files storage account keys are base64 and always end in "==".
+func validateMountOptionValue(key, value string) error {
+	if isCredentialOption(key) {
+		return nil
+	}
+	if strings.Contains(value, ",") {
+		return fmt.Errorf("mount option '%s' contains invalid character ','", key)
+	}
+	if strings.Contains(value, "=") {
+		return fmt.Errorf("mount option '%s' contains invalid character '='", key)
+	}
+	return nil
 }
 
 func safeError(e error) error {
