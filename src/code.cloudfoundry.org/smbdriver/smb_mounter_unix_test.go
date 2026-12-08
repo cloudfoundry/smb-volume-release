@@ -132,6 +132,45 @@ var _ = Describe("SmbMounter", func() {
 				Expect(strings.Join(envVars, " ")).To(ContainSubstring("PASSWD=bar"))
 			})
 
+			Context("when the password is an Azure Files storage account key", func() {
+				const azureKey = "dGVzdC1rZXktZm9yLWF6dXJlLWZpbGVzLW5vdC1hLXJlYWwtb25lLWp1c3QtYmFzZTY0LXBhZGRpbmc=="
+
+				BeforeEach(func() {
+					opts["username"] = "mystorageaccount"
+					opts["password"] = azureKey
+				})
+
+				It("mounts successfully", func() {
+					Expect(err).NotTo(HaveOccurred())
+					Expect(fakeInvoker.InvokeCallCount()).To(Equal(1))
+				})
+
+				It("passes the key via PASSWD and never in the -o options", func() {
+					_, _, args, envVars := fakeInvoker.InvokeArgsForCall(0)
+					Expect(envVars).To(ContainElement("PASSWD=" + azureKey))
+					Expect(envVars).To(ContainElement("USER=mystorageaccount"))
+					Expect(strings.Join(args, " ")).NotTo(ContainSubstring(azureKey))
+					Expect(strings.Join(args, " ")).NotTo(ContainSubstring("mystorageaccount"))
+				})
+			})
+
+			Context("when credentials contain characters that are special in the -o string", func() {
+				BeforeEach(func() {
+					opts["username"] = "user,suid"
+					opts["password"] = "abc,suid,dev=="
+				})
+
+				It("keeps them out of the -o options so they cannot inject mount options", func() {
+					Expect(err).NotTo(HaveOccurred())
+					_, _, args, envVars := fakeInvoker.InvokeArgsForCall(0)
+					Expect(envVars).To(ContainElement("PASSWD=abc,suid,dev=="))
+					Expect(envVars).To(ContainElement("USER=user,suid"))
+					Expect(strings.Join(args, " ")).NotTo(ContainSubstring("abc"))
+					Expect(strings.Join(args, " ")).NotTo(ContainSubstring("user,suid"))
+					Expect(strings.Join(args, " ")).NotTo(ContainSubstring("dev=="))
+				})
+			})
+
 			Context("when mounting read only with readonly", func() {
 				Context("and readonly is passed", func() {
 					BeforeEach(func() {
@@ -627,4 +666,58 @@ var _ = Describe("SmbMounter", func() {
 			})
 		})
 	})
+})
+
+var _ = Describe("SmbMounter mount option value validation", func() {
+	var (
+		env         dockerdriver.Env
+		fakeInvoker *invokerfakes.FakeInvoker
+		subject     volumedriver.Mounter
+		opts        map[string]interface{}
+	)
+
+	BeforeEach(func() {
+		logger := lagertest.NewTestLogger("smb-mounter-validation")
+		env = driverhttp.NewHttpDriverEnv(logger, context.TODO())
+
+		fakeInvoker = &invokerfakes.FakeInvoker{}
+		fakeInvoker.InvokeReturns(&invokerfakes.FakeInvokeResult{})
+
+		configMask, err := smbdriver.NewSmbVolumeMountMask()
+		Expect(err).NotTo(HaveOccurred())
+		subject = smbdriver.NewSmbMounter(fakeInvoker, &os_fake.FakeOs{}, configMask, false, false, true)
+
+		opts = map[string]interface{}{
+			"mount":    "/data",
+			"source":   "source-from-opts",
+			"username": "foo",
+			"password": "bar",
+		}
+	})
+
+	DescribeTable("options that land in the -o string still reject ',' and '='",
+		func(key, value string) {
+			opts[key] = value
+			err := subject.Mount(env, "source", "target", opts)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("contains invalid character"))
+			Expect(fakeInvoker.InvokeCallCount()).To(Equal(0))
+		},
+		Entry("comma in domain", "domain", "corp,suid"),
+		Entry("equals in domain", "domain", "corp=x"),
+		Entry("comma in sec", "sec", "ntlmssp,suid"),
+		Entry("comma in file_mode", "file_mode", "0777,suid"),
+		Entry("equals in vers", "vers", "3.0=x"),
+	)
+
+	DescribeTable("credentials may contain ',' and '=' because they are not passed in -o",
+		func(key, value string) {
+			opts[key] = value
+			Expect(subject.Mount(env, "source", "target", opts)).To(Succeed())
+		},
+		Entry("password ending in ==", "password", "abc123+/xyz=="),
+		Entry("password with a comma", "password", "pass,word"),
+		Entry("username with =", "username", "user=name"),
+		Entry("username with a comma", "username", "user,name"),
+	)
 })
