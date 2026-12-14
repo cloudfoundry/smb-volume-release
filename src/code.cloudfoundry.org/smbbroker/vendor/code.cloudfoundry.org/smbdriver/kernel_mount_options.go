@@ -35,14 +35,19 @@ func convertToStringArr(mountOpts map[string]interface{}, valueless []string) []
 	return paramList
 }
 
+// isCredentialOption reports whether key is passed to mount via environment
+// variables (USER, PASSWD) rather than in the "-o" option string.
+func isCredentialOption(key string) bool {
+	k := strings.ToLower(key)
+	return k == "username" || k == "password"
+}
+
 func separateFlagsAndEnvVars(mountOpts map[string]interface{}) (map[string]interface{}, map[string]interface{}) {
 	flagList := make(map[string]interface{})
 	envVarList := make(map[string]interface{})
 
 	for k, v := range mountOpts {
-		if strings.ToLower(k) == "username" {
-			envVarList[k] = v
-		} else if strings.ToLower(k) == "password" {
+		if isCredentialOption(k) {
 			envVarList[k] = v
 		} else {
 			flagList[k] = v
